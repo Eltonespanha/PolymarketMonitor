@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Polymarket Monitor</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080c10;
+    --surface: #0d1318;
+    --border: #1a2530;
+    --accent: #00e5a0;
+    --accent2: #0af;
+    --warn: #ff6b35;
+    --text: #c8d8e8;
+    --muted: #4a6278;
+    --card: #101820;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid bg */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,160,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,160,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 40px 24px 80px;
+  }
+
+  /* Header */
+  header {
+    text-align: center;
+    margin-bottom: 48px;
+  }
+
+  .logo-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(0,229,160,0.08);
+    border: 1px solid rgba(0,229,160,0.2);
+    border-radius: 2px;
+    padding: 6px 16px;
+    margin-bottom: 20px;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .logo-badge::before {
+    content: '●';
+    animation: pulse 2s infinite;
+    color: var(--accent);
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  h1 {
+    font-size: clamp(2rem, 5vw, 3.5rem);
+    font-weight: 800;
+    letter-spacing: -2px;
+    line-height: 1;
+    color: #fff;
+    margin-bottom: 12px;
+  }
+
+  h1 span {
+    color: var(--accent);
+  }
+
+  .subtitle {
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 1px;
+  }
+
+  /* Form card */
+  .form-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 32px;
+    margin-bottom: 32px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .form-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+  }
+
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+
+  .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .form-group.full { grid-column: 1 / -1; }
+
+  label {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: var(--muted);
+  }
+
+  label .icon { margin-right: 6px; }
+
+  input[type="date"],
+  input[type="number"],
+  input[type="text"] {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: 14px;
+    padding: 12px 16px;
+    width: 100%;
+    outline: none;
+    transition: border-color 0.2s;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    filter: invert(0.4);
+    cursor: pointer;
+  }
+
+  input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(0,229,160,0.08);
+  }
+
+  .range-group {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .range-sep {
+    font-family: 'Space Mono', monospace;
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .btn {
+    background: var(--accent);
+    color: #000;
+    border: none;
+    border-radius: 2px;
+    padding: 14px 32px;
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+    width: 100%;
+    margin-top: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .btn:hover { background: #00ffb3; transform: translateY(-1px); }
+  .btn:active { transform: translateY(0); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  /* Status bar */
+  .status-bar {
+    display: none;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    padding: 16px 20px;
+    margin-bottom: 24px;
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--accent);
+    align-items: center;
+    gap: 12px;
+  }
+
+  .status-bar.visible { display: flex; }
+
+  .spinner {
+    width: 16px; height: 16px;
+    border: 2px solid rgba(0,229,160,0.2);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    flex-shrink: 0;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Diagnostics */
+  .diagnostics {
+    display: none;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 20px 24px;
+    margin-bottom: 24px;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+  }
+
+  .diagnostics.visible { display: block; }
+
+  .diag-title {
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-bottom: 12px;
+  }
+
+  .diag-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+  }
+
+  .diag-item {
+    text-align: center;
+  }
+
+  .diag-num {
+    font-size: 22px;
+    font-weight: 700;
+    color: #fff;
+    font-family: 'Space Mono', monospace;
+  }
+
+  .diag-num.good { color: var(--accent); }
+  .diag-label { font-size: 9px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; margin-top: 2px; }
+
+  /* Results */
+  #results { display: none; }
+  #results.visible { display: block; }
+
+  .results-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .results-title {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    color: #fff;
+  }
+
+  .results-count {
+    background: var(--accent);
+    color: #000;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 12px;
+    border-radius: 2px;
+    letter-spacing: 1px;
+  }
+
+  .result-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 20px 24px;
+    margin-bottom: 12px;
+    transition: border-color 0.2s, transform 0.15s;
+    animation: slideIn 0.3s ease both;
+    position: relative;
+    overflow: hidden;
+  }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .result-card:hover {
+    border-color: rgba(0,229,160,0.25);
+    transform: translateY(-2px);
+  }
+
+  .result-rank {
+    position: absolute;
+    top: 0; right: 0;
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    background: var(--surface);
+    border-bottom-left-radius: 4px;
+    padding: 4px 10px;
+    letter-spacing: 1px;
+  }
+
+  .result-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: #fff;
+    margin-bottom: 16px;
+    padding-right: 60px;
+    line-height: 1.4;
+  }
+
+  .result-meta {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+
+  .prob-block {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 160px;
+  }
+
+  .prob-value {
+    font-family: 'Space Mono', monospace;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1;
+  }
+
+  .prob-bar-wrap {
+    width: 160px;
+    height: 4px;
+    background: rgba(255,255,255,0.07);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .prob-bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    transition: width 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .meta-divider {
+    width: 1px;
+    height: 36px;
+    background: var(--border);
+    flex-shrink: 0;
+  }
+
+  .meta-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .meta-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--muted);
+  }
+
+  .meta-value {
+    font-family: 'Space Mono', monospace;
+    font-size: 14px;
+    color: #fff;
+    font-weight: 700;
+  }
+
+  .result-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--accent2);
+    text-decoration: none;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    transition: color 0.2s;
+    margin-top: 14px;
+  }
+
+  .result-link:hover { color: #fff; }
+  .result-link::after { content: '→'; }
+
+  /* Summary bar */
+  .summary-bar {
+    display: none;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    padding: 16px 24px;
+    margin-top: 20px;
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+
+  .summary-bar.visible { display: flex; align-items: center; }
+
+  .summary-bar strong { color: var(--accent); }
+
+  /* Empty state */
+  .empty {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--muted);
+  }
+
+  .empty-icon { font-size: 40px; margin-bottom: 16px; }
+  .empty-title { font-weight: 700; color: var(--text); margin-bottom: 8px; }
+  .empty-hint { font-family: 'Space Mono', monospace; font-size: 11px; line-height: 1.6; }
+
+  /* Error */
+  .error-bar {
+    display: none;
+    background: rgba(255,107,53,0.08);
+    border: 1px solid rgba(255,107,53,0.3);
+    border-radius: 2px;
+    padding: 14px 20px;
+    margin-bottom: 20px;
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--warn);
+  }
+
+  .error-bar.visible { display: block; }
+
+  @media (max-width: 600px) {
+    .form-grid { grid-template-columns: 1fr; }
+    .form-group.full { grid-column: auto; }
+    .diag-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="logo-badge">Gamma API · Live Data</div>
+    <h1>POLY<span>MARKET</span><br>MONITOR</h1>
+    <p class="subtitle">Filtra apostas por data, probabilidade e volume</p>
+  </header>
+
+  <div class="form-card">
+    <div class="form-grid">
+
+      <div class="form-group full">
+        <label><span class="icon">📅</span>Data de Encerramento</label>
+        <input type="date" id="input-date">
+      </div>
+
+      <div class="form-group">
+        <label><span class="icon">📊</span>Probabilidade Mínima (%)</label>
+        <input type="number" id="prob-min" value="90" min="1" max="99" step="0.5">
+      </div>
+
+      <div class="form-group">
+        <label><span class="icon">📊</span>Probabilidade Máxima (%)</label>
+        <input type="number" id="prob-max" value="99" min="1" max="100" step="0.5">
+      </div>
+
+      <div class="form-group full">
+        <label><span class="icon">💰</span>Volume Mínimo (USD)</label>
+        <input type="number" id="vol-min" value="1000" min="0" step="100">
+      </div>
+
+      <div class="form-group full">
+        <button class="btn" id="btn-search" onclick="runSearch()">
+          <span id="btn-text">🔍 Buscar Mercados</span>
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="error-bar" id="error-bar"></div>
+
+  <div class="status-bar" id="status-bar">
+    <div class="spinner"></div>
+    <span id="status-text">Conectando à API...</span>
+  </div>
+
+  <div class="diagnostics" id="diagnostics">
+    <div class="diag-title">📊 Diagnóstico da Busca</div>
+    <div class="diag-grid">
+      <div class="diag-item">
+        <div class="diag-num" id="d-total">0</div>
+        <div class="diag-label">Total</div>
+      </div>
+      <div class="diag-item">
+        <div class="diag-num" id="d-noprob">0</div>
+        <div class="diag-label">Sem prob.</div>
+      </div>
+      <div class="diag-item">
+        <div class="diag-num" id="d-outrange">0</div>
+        <div class="diag-label">Fora range</div>
+      </div>
+      <div class="diag-item">
+        <div class="diag-num good" id="d-passed">0</div>
+        <div class="diag-label">Passaram ✓</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="results">
+    <div class="results-header">
+      <div class="results-title">Resultados</div>
+      <div class="results-count" id="results-count">0 apostas</div>
+    </div>
+    <div id="results-list"></div>
+    <div class="summary-bar" id="summary-bar"></div>
+  </div>
+
+</div>
+
+<script>
+  // Set today as default date
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById('input-date').value = today;
+
+  function showStatus(msg) {
+    const bar = document.getElementById('status-bar');
+    bar.classList.add('visible');
+    document.getElementById('status-text').textContent = msg;
+  }
+
+  function hideStatus() {
+    document.getElementById('status-bar').classList.remove('visible');
+  }
+
+  function showError(msg) {
+    const bar = document.getElementById('error-bar');
+    bar.textContent = '⚠️ ' + msg;
+    bar.classList.add('visible');
+  }
+
+  function hideError() {
+    document.getElementById('error-bar').classList.remove('visible');
+  }
+
+  function extractProb(m) {
+    const outcomePricesRaw = m.outcomePrices;
+    const outcomesRaw = m.outcomes;
+
+    if (outcomePricesRaw && outcomesRaw) {
+      try {
+        const prices = typeof outcomePricesRaw === 'string' ? JSON.parse(outcomePricesRaw) : outcomePricesRaw;
+        const outcomes = typeof outcomesRaw === 'string' ? JSON.parse(outcomesRaw) : outcomesRaw;
+        for (let i = 0; i < outcomes.length; i++) {
+          if (String(outcomes[i]).toUpperCase() === 'YES') return parseFloat(prices[i]);
+        }
+        if (prices.length) return Math.max(...prices.map(p => parseFloat(p)));
+      } catch(e) {}
+    }
+
+    for (const campo of ['lastTradePrice', 'price', 'bestBid']) {
+      const val = m[campo];
+      if (val != null) {
+        const f = parseFloat(val);
+        if (!isNaN(f)) return f;
+      }
+    }
+    return null;
+  }
+
+  const PROXIES = [
+    (url) => `https://corsproxy.io/?url=${encodeURIComponent(url)}`,
+    (url) => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
+    (url) => `https://proxy.cors.sh/${url}`,
+  ];
+
+  let activeProxy = null; // cache which proxy worked
+
+  async function fetchWithProxy(rawUrl) {
+    // Try direct first (works when opened locally)
+    if (activeProxy === 'direct') {
+      const r = await fetch(rawUrl);
+      if (r.ok) return r.json();
+    }
+
+    if (activeProxy !== null && activeProxy !== 'direct') {
+      const r = await fetch(PROXIES[activeProxy](rawUrl));
+      if (r.ok) return r.json();
+    }
+
+    // Try direct
+    try {
+      const r = await fetch(rawUrl, { signal: AbortSignal.timeout(6000) });
+      if (r.ok) { activeProxy = 'direct'; return r.json(); }
+    } catch(_) {}
+
+    // Try each proxy
+    for (let i = 0; i < PROXIES.length; i++) {
+      try {
+        const r = await fetch(PROXIES[i](rawUrl), { signal: AbortSignal.timeout(10000) });
+        if (r.ok) { activeProxy = i; return r.json(); }
+      } catch(_) {}
+    }
+
+    throw new Error('Todos os proxies falharam. Tente abrir o arquivo localmente.');
+  }
+
+  async function fetchPage(dateStr, offset, limit) {
+    const date = new Date(dateStr + 'T00:00:00Z');
+    const inicio = date.toISOString().replace(/\.\d+Z/, 'Z');
+    const fim = new Date(date.getTime() + 86400000 - 1000).toISOString().replace(/\.\d+Z/, 'Z');
+
+    const params = new URLSearchParams({
+      active: 'true',
+      closed: 'false',
+      end_date_min: inicio,
+      end_date_max: fim,
+      limit: String(limit),
+      offset: String(offset),
+    });
+
+    return fetchWithProxy(`https://gamma-api.polymarket.com/markets?${params}`);
+  }
+
+  async function runSearch() {
+    hideError();
+    document.getElementById('results').classList.remove('visible');
+    document.getElementById('diagnostics').classList.remove('visible');
+    document.getElementById('summary-bar').classList.remove('visible');
+
+    const dateVal = document.getElementById('input-date').value;
+    const probMinVal = parseFloat(document.getElementById('prob-min').value);
+    const probMaxVal = parseFloat(document.getElementById('prob-max').value);
+    const volMinVal  = parseFloat(document.getElementById('vol-min').value) || 0;
+
+    if (!dateVal) return showError('Selecione uma data.');
+    if (isNaN(probMinVal) || isNaN(probMaxVal)) return showError('Probabilidades inválidas.');
+    if (probMinVal >= probMaxVal) return showError('O mínimo deve ser menor que o máximo.');
+
+    const probMin = probMinVal / 100;
+    const probMax = probMaxVal / 100;
+
+    const btn = document.getElementById('btn-search');
+    btn.disabled = true;
+    document.getElementById('btn-text').textContent = '⏳ Buscando...';
+
+    showStatus(`Buscando mercados para ${dateVal.split('-').reverse().join('/')}...`);
+
+    let todos = [];
+    let offset = 0;
+    const limit = 100;
+
+    try {
+      while (true) {
+        showStatus(`📄 Carregando... ${todos.length} mercados encontrados`);
+        const dados = await fetchPage(dateVal, offset, limit);
+        if (!dados || !dados.length) break;
+        todos = todos.concat(dados);
+        if (dados.length < limit) break;
+        offset += limit;
+      }
+    } catch(e) {
+      hideStatus();
+      btn.disabled = false;
+      document.getElementById('btn-text').textContent = '🔍 Buscar Mercados';
+      return showError(`Erro na API: ${e.message}. Verifique CORS ou tente novamente.`);
+    }
+
+    hideStatus();
+
+    // Filter
+    let semProb = 0, probFora = 0, volBaixo = 0;
+    const resultados = [];
+
+    if (todos.length > 0) {
+      const first = todos[0];
+      const urlFields = {};
+      for (const k of Object.keys(first)) {
+        if (/slug|url|link|id|event|group|market/i.test(k)) urlFields[k] = first[k];
+      }
+      console.log('=== CAMPOS URL DO PRIMEIRO MARKET ===', urlFields);
+      console.log('=== MARKET COMPLETO ===', first);
+    }
+
+    for (const m of todos) {
+      const prob = extractProb(m);
+      if (prob === null) { semProb++; continue; }
+      if (prob < probMin || prob > probMax) { probFora++; continue; }
+      const volume = parseFloat(m.volume) || 0;
+      if (volume < volMinVal) { volBaixo++; continue; }
+      resultados.push({
+        titulo: m.question || '—',
+        probabilidade: prob,
+        volume,
+        url: (m.events && m.events[0]) ? `https://polymarket.com/event/${m.events[0].slug}` : (m.slug ? `https://polymarket.com/event/${m.slug}` : null),
+
+      });
+    }
+
+    resultados.sort((a,b) => b.probabilidade - a.probabilidade);
+
+    // Diagnostics
+    document.getElementById('d-total').textContent = todos.length;
+    document.getElementById('d-noprob').textContent = semProb;
+    document.getElementById('d-outrange').textContent = probFora + volBaixo;
+    document.getElementById('d-passed').textContent = resultados.length;
+    document.getElementById('diagnostics').classList.add('visible');
+
+    // Results
+    const listEl = document.getElementById('results-list');
+    listEl.innerHTML = '';
+
+    if (!resultados.length) {
+      listEl.innerHTML = `
+        <div class="empty">
+          <div class="empty-icon">🔍</div>
+          <div class="empty-title">Nenhuma aposta encontrada</div>
+          <div class="empty-hint">Prob: ${probMinVal}%–${probMaxVal}% | Volume mín: $${volMinVal.toLocaleString()}<br>Tente ampliar o range ou reduzir o volume mínimo.</div>
+        </div>`;
+    } else {
+      resultados.forEach((r, i) => {
+        const delay = i * 0.05;
+        const pct = (r.probabilidade * 100).toFixed(1);
+        const barW = Math.round(r.probabilidade * 100);
+        const card = document.createElement('div');
+        card.className = 'result-card';
+        card.style.animationDelay = `${delay}s`;
+        card.innerHTML = `
+          <div class="result-rank">#${String(i+1).padStart(2,'0')}</div>
+          <div class="result-title">${r.titulo}</div>
+          <div class="result-meta">
+            <div class="prob-block">
+              <div class="prob-value">${pct}%</div>
+              <div class="prob-bar-wrap">
+                <div class="prob-bar-fill" style="width:${barW}%"></div>
+              </div>
+              <div class="meta-label">Probabilidade</div>
+            </div>
+            <div class="meta-divider"></div>
+            <div class="meta-item">
+              <div class="meta-label">Volume Total</div>
+              <div class="meta-value">$${r.volume.toLocaleString('pt-BR', {maximumFractionDigits:0})}</div>
+            </div>
+          </div>
+          ${r.url ? `<a class="result-link" href="${r.url}" target="_blank" rel="noopener">Abrir no Polymarket</a>` : ''}
+        `;
+        listEl.appendChild(card);
+      });
+    }
+
+    document.getElementById('results-count').textContent = `${resultados.length} aposta${resultados.length !== 1 ? 's' : ''}`;
+    document.getElementById('results').classList.add('visible');
+
+    if (resultados.length > 0) {
+      const media = resultados.reduce((s,r) => s + r.probabilidade, 0) / resultados.length;
+      const sumBar = document.getElementById('summary-bar');
+      sumBar.innerHTML = `
+        <span>Total: <strong>${resultados.length}</strong></span>
+        <span>Média: <strong>${(media*100).toFixed(1)}%</strong></span>
+        <span>Maior: <strong>${(resultados[0].probabilidade*100).toFixed(1)}%</strong></span>
+        <span>Volume máx: <strong>$${Math.max(...resultados.map(r=>r.volume)).toLocaleString()}</strong></span>
+      `;
+      sumBar.classList.add('visible');
+    }
+
+    btn.disabled = false;
+    document.getElementById('btn-text').textContent = '🔍 Buscar Mercados';
+  }
+</script>
+</body>
+</html>
